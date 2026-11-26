@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "urgent_red_flags": "Seek emergency eye care immediately if you notice new flashes of light, a sudden increase in floaters, or a dark curtain or shadow across your vision. Call an eye doctor right away or go to an emergency department.",
+  "urgent_red_flags_source": "https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/retinal-detachment",
+  "research_disclaimer": "This ODIR-5K prototype is for research and education. Model scores cannot establish a diagnosis or rule out disease. An eye-care professional can assess findings using an examination and any needed tests. Follow the urgent symptom guidance regardless of model scores.",
+  "no_category_flagged": "No ODIR category flagged.",
+  "categories": [
+    {
+      "code": "N",
+      "name": "Normal pattern (ODIR N)",
+      "anatomical_zone": "Optic disc, macula and fovea, and visible retinal vessels",
+      "retinal_biomarkers": ["Clearly visible optic disc", "Distinct foveal region", "Visible retinal vessels with preserved course and caliber"],
+      "confirmatory_diagnostics": ["Comprehensive dilated eye examination", "Visual acuity testing"],
+      "standard_treatment_overview": "An eye-care professional sets routine screening intervals based on age, symptoms, and medical and family history.",
+      "comorbidity_notes": ["A normal-pattern score cannot exclude eye disease or systemic illness."],
+      "triage_guidance": "Keep scheduled eye care. Seek professional assessment for symptoms or vision changes regardless of the score.",
+      "sources": ["https://www.nei.nih.gov/eye-health-information/healthy-vision/finding-eye-doctor/get-dilated-eye-exam"]
+    },
+    {
+      "code": "D",
+      "name": "Diabetes",
+      "anatomical_zone": "Retinal small vessels and macula",
+      "retinal_biomarkers": ["Microaneurysms", "Dot and blot hemorrhages", "Hard exudates", "Cotton-wool spots"],
+      "confirmatory_diagnostics": ["Dilated retinal examination", "Macular optical coherence tomography (OCT) when edema is suspected", "Fluorescein angiography when indicated", "Clinician-directed HbA1c and blood pressure assessment"],
+      "standard_treatment_overview": "Care for confirmed diabetic retinopathy includes management of blood glucose and blood pressure. Depending on stage and complications, a retina specialist may use eye injections, laser treatment, or surgery.",
+      "comorbidity_notes": ["Diabetes and hypertension can both contribute to retinal vascular changes.", "Lens opacity can obscure retinal findings."],
+      "triage_guidance": "Arrange a dilated eye assessment for suspected retinal changes. Seek prompt eye care for new vision changes.",
+      "sources": [
+        "https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/diabetic-retinopathy",
+        "https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/macular-edema"
+      ]
+    },
+    {
+      "code": "G",
+      "name": "Glaucoma",
+      "anatomical_zone": "Optic nerve head and peripapillary retinal nerve fiber layer",
+      "retinal_biomarkers": ["Increased cup-to-disc ratio in context of disc size", "Focal or diffuse neuroretinal rim thinning"],
+      "confirmatory_diagnostics": ["Tonometry", "Visual field testing", "Optic nerve and retinal nerve fiber layer OCT", "Gonioscopy and corneal pachymetry as indicated"],
+      "standard_treatment_overview": "For confirmed glaucoma, clinicians may lower eye pressure with prescription drops, laser, or surgery. Management depends on the type and severity.",
+      "comorbidity_notes": ["Diabetes can coexist with glaucoma. Assessment considers optic nerve findings, eye pressure, and visual fields together."],
+      "triage_guidance": "Arrange a comprehensive eye assessment for a suspicious optic nerve finding. Sudden severe eye pain with vision changes needs immediate evaluation.",
+      "sources": ["https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/glaucoma"]
+    },
+    {
+      "code": "C",
+      "name": "Cataract",
+      "anatomical_zone": "Crystalline lens and optical media in front of the retina",
+      "retinal_biomarkers": ["Diffuse media haze", "Reduced visibility of retinal vessels and optic disc margins"],
+      "confirmatory_diagnostics": ["Slit-lamp examination of the lens", "Visual acuity and, when relevant, glare testing", "Ocular ultrasound if the clinician needs to assess an obscured posterior segment"],
+      "standard_treatment_overview": "Updated glasses or lighting can help some people with mild symptoms. When confirmed cataract limits daily activities, clinicians may discuss surgery to replace the cloudy lens.",
+      "comorbidity_notes": ["Media opacity can obscure diabetic retinopathy or macular changes associated with AMD.", "Fundus haze can have optical or imaging causes."],
+      "triage_guidance": "Arrange an eye examination for persistent blur or glare. Sudden vision changes warrant prompt assessment.",
+      "sources": [
+        "https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/cataracts",
+        "https://eyewiki.aao.org/Echography_%28ultrasound%29"
+      ]
+    },
+    {
+      "code": "A",
+      "name": "Age-related macular degeneration",
+      "anatomical_zone": "Macula and underlying retinal pigment epithelium and choroid",
+      "retinal_biomarkers": ["Drusen", "Geographic atrophy", "Macular bleeding or exudation that may accompany choroidal neovascularization"],
+      "confirmatory_diagnostics": ["Dilated macular examination", "Macular OCT", "OCT angiography or fluorescein angiography when indicated"],
+      "standard_treatment_overview": "Management depends on the type and stage. Clinicians may discuss monitoring, AREDS2 supplements for eligible patients, or anti-VEGF injections for confirmed neovascular AMD.",
+      "comorbidity_notes": ["Cataract may obscure macular findings. Drusen alone do not determine the type or stage of AMD."],
+      "triage_guidance": "Contact an eye-care professional promptly for new central distortion or a new central blind spot.",
+      "sources": ["https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/age-related-macular-degeneration"]
+    },
+    {
+      "code": "H",
+      "name": "Hypertension",
+      "anatomical_zone": "Retinal arterioles, arteriovenous crossings, and optic disc",
+      "retinal_biomarkers": ["Arteriolar narrowing", "Arteriovenous nicking", "Flame-shaped retinal hemorrhages"],
+      "confirmatory_diagnostics": ["Dilated retinal examination", "Clinical blood pressure measurement", "Primary-care evaluation for systemic complications when indicated"],
+      "standard_treatment_overview": "Care for confirmed hypertensive retinopathy focuses on medical evaluation and blood pressure management. Clinicians assess severe presentations for possible urgent systemic complications.",
+      "comorbidity_notes": ["Diabetes can coexist with hypertension and produce overlapping signs of retinal vascular injury."],
+      "triage_guidance": "Arrange eye and primary-care follow-up for a suspected vascular finding. Suspected optic disc swelling with severe hypertension needs immediate medical evaluation.",
+      "sources": ["https://eyewiki.aao.org/Hypertensive_retinopathy"]
+    },
+    {
+      "code": "M",
+      "name": "Pathological myopia",
+      "anatomical_zone": "Posterior pole, peripapillary retina, macula, and choroid",
+      "retinal_biomarkers": ["Peripapillary atrophy", "Tessellated fundus", "Lacquer cracks", "Posterior staphyloma"],
+      "confirmatory_diagnostics": ["Dilated macular and peripheral retinal examination", "Refraction and axial length measurement as appropriate", "Macular OCT and angiography when indicated"],
+      "standard_treatment_overview": "Optical correction can help refractive blur. Eye care also monitors for structural complications. A retina specialist may use anti-VEGF injections for confirmed myopic neovascularization.",
+      "comorbidity_notes": ["Myopic macular changes can resemble other causes of macular atrophy or neovascularization. Tessellation alone is insufficient to establish pathological myopia."],
+      "triage_guidance": "Arrange retinal assessment for suspected structural changes. Report new central distortion promptly and follow the emergency guidance for sudden flashes, floaters, or a curtain.",
+      "sources": ["https://eyewiki.aao.org/Pathologic_myopia_(myopic_degeneration)"]
+    },
+    {
+      "code": "O",
+      "name": "Other findings",
+      "anatomical_zone": "Varies by underlying finding and may include the macula, retinal vessels, or peripheral retina",
+      "retinal_biomarkers": ["Macular surface wrinkling associated with an epiretinal membrane", "Sectoral or diffuse hemorrhage associated with retinal vein occlusion", "Healed retinal laser scars"],
+      "confirmatory_diagnostics": ["Dilated retinal examination", "Macular OCT for suspected macular interface changes", "Retinal vascular imaging when clinically indicated"],
+      "standard_treatment_overview": "Care depends on the identified finding. Stable epiretinal membranes may be monitored. A retina specialist may discuss surgery for significant symptoms or eye injections for edema from a confirmed vein occlusion.",
+      "comorbidity_notes": ["Other findings is a heterogeneous category. A prior laser scar may reflect treatment history, and vascular findings may overlap with diabetes or hypertension."],
+      "triage_guidance": "Arrange an eye examination to clarify the finding. Seek prompt professional assessment for new vision changes and follow the emergency symptom guidance.",
+      "sources": [
+        "https://www.asrs.org/patients/retinal-diseases/19/posterior-vitreous-detachment-pvd",
+        "https://www.asrs.org/patients/retinal-diseases/24/retinal-vein-occlusions",
+        "https://eyewiki.aao.org/Color_Fundus_Photography_Interpretation_of_Ophthalmic_Findings"
+      ]
+    }
+  ]
+}

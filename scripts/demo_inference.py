@@ -8,8 +8,10 @@ from matplotlib import colormaps
 from PIL import Image
 from torch.nn import functional as F
 
+from src.preprocessing import IMAGE_SIZE, prepare_fundus
+
 from .input_quality import conflicting_labels
-from .train_image_models import IMAGE_SIZE, LABELS, ROOT, load_image_model, prepare_fundus
+from .train_image_models import LABELS, ROOT, load_image_model
 
 
 def load_demo_models():

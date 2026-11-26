@@ -113,7 +113,7 @@ For external testing of the disagreement rule, use de-identified, same-visit lef
 
 ### Reproduce the MSHF gradability benchmark
 
-The [per-image results](evaluation/mshf_v1_gate_results.csv) use Jin and colleagues' MSHF v1 conventional fundus subset and its overall-quality grades. The CSV contains source filenames, published grades, and gate outcomes. To regenerate it from the official archive, run `.\.venv\Scripts\python.exe -m scripts.evaluate_mshf_quality --archive "path/to/MSHF dataset.zip"`. To read the archive remotely, install `"fsspec[http]"` in `.venv` and run the same module without `--archive`. [Jin et al., 2023](https://doi.org/10.1038/s41597-023-02188-x) · [MSHF v1 archive, CC BY 4.0](https://doi.org/10.6084/m9.figshare.21507564.v1)
+The [frozen per-image v1 results](evaluation/mshf_v1_gate_results.csv) use Jin and colleagues' MSHF v1 conventional fundus subset and its overall-quality grades. The CSV contains source filenames, published grades, and gate outcomes. To compare both gates on the official archive, run `.\.venv\Scripts\python.exe -m scripts.evaluate_mshf_quality --archive "path/to/MSHF dataset.zip"`. The comparison writes new per-image and confusion CSVs under `evaluation/`. To read the archive remotely, install `"fsspec[http]"` in `.venv` and run the same module without `--archive`. [Jin et al., 2023](https://doi.org/10.1038/s41597-023-02188-x) · [MSHF v1 archive, CC BY 4.0](https://doi.org/10.6084/m9.figshare.21507564.v1)
 
 ## Part 1 — Set up Python and audit the dataset
 

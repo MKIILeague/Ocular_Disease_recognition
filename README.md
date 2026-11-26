@@ -39,13 +39,64 @@ Rebuild patient metadata and fixed splits:
 
 Open `ODIR_Workbook.ipynb`, select `.venv` as the kernel, and follow the numbered steps for exploration, training, and evaluation. The included `evaluation/thresholds.csv` belongs to the recorded model run; regenerate thresholds when retraining.
 
-## Run the interface
+## Verify v2 Phase 1
+
+From the repository root, use the existing frozen manifest and split CSVs.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m scripts.build_eye_aux_targets
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_phase1.py -v
+```
+
+The builder writes `evaluation/eye_aux_targets.csv` with 2,450 training IDs, two eight-label vectors, and one mask per eye. A mask of `0` excludes that eye's entire vector from auxiliary supervision. The output stays local under the existing evaluation directory ignore rule.
+
+## Verify v2 Phase 2
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m scripts.build_eye_aux_targets
+.\.venv\Scripts\python.exe -m scripts.verify_augmentations --seed 42
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_phase*.py" -v
+```
+
+Open `evaluation/augmentation_audit.png` for one raw training eye and three augmented views per category. The audit command also prints one simulated sampler epoch. Regenerating the auxiliary CSV adds two optional Other subtype labels. The training dataset uses those labels only to match same-side MixUp donors with the same subtype and patient targets. Validation and holdout load patient targets and deterministic image transforms directly from the frozen data.
+
+## Verify and train v2 Phase 3
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_phase*.py" -v
+.\.venv\Scripts\python.exe -m scripts.train_v2 --smoke-test
+.\.venv\Scripts\python.exe -m scripts.train_v2 --smoke-test --loss wbce --use-demographics
+```
+
+The smoke runs each use 10 training microbatches and report peak allocated and reserved CUDA memory. The first run may download the TorchVision weights into `checkpoints/.torch-hub/`. Run the full vision-only recipe with `..venv\Scripts\python.exe -m scripts.train_v2` after the smoke check. The best validation checkpoint is saved to `checkpoints/both_eyes_v2.pt`. Add `--use-demographics` for the separate `checkpoints/both_eyes_v2_demographics.pt` run.
+
+## Verify v2 Phase 4
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_phase*.py" -v
+.\.venv\Scripts\python.exe -m scripts.evaluate_mshf_quality
+.\.venv\Scripts\python.exe -m scripts.evaluate_v2
+```
+
+The MSHF benchmark writes `evaluation/mshf_v2_gate_results.csv` and `evaluation/mshf_v2_confusion.csv`. Use `--archive "path/to/MSHF dataset.zip"` for a local copy. Remote ZIP access needs `fsspec[http]`. The native-JPEG rows are the primary comparison with the frozen v1 benchmark. The optional gradability classifier requires an independent development cohort with patient groups for nested cross-validation.
+
+The model evaluator needs the trained v2 checkpoint. It writes `thresholds_v2.csv`, `holdout_scores_v2.csv`, `holdout_metrics_v2.csv`, and `holdout_summary_v2.json` under `evaluation/`. Calibration and threshold fitting use the 525 validation patients. The whole-cohort holdout comparison uses the model ranking for AP and the base validation cutoffs for F1. The confidence bands and input-quality decisions govern the separate abstention audit, which reports exact-match and labelwise accuracy for both patient groups. Use `--checkpoint` and a separate `--output-dir` to report the demographics ablation.
+
+## Run the Phase 5 Streamlit interface
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-If Streamlit asks for an email on first launch, press Enter to skip. Open http://127.0.0.1:8501 and choose a reviewed demo pair or upload correctly labeled left/right color fundus photos from the same person.
+If Streamlit asks for an email on first launch, press Enter to skip. Open http://127.0.0.1:8501 and choose a demo pair or upload correctly labeled left/right color fundus photos from the same person. The v2 model needs a matching `checkpoints/both_eyes_v2.pt` and `evaluation/thresholds_v2.csv`. The interface labels v1 fallback scores as uncalibrated.
+
+The default analyzer uses an installed model on the local Ollama endpoint when available, then falls back to the clinical knowledge base. Set `ODIR_OLLAMA_MODEL` to select an installed local model such as `qwen2.5:7b`. Set `ODIR_LLM_BACKEND=fallback` to use the knowledge base directly. The optional remote adapter accepts `ODIR_LLM_BACKEND=api` with an HTTPS chat-completions URL in `ODIR_LLM_API_URL`, the model in `ODIR_LLM_API_MODEL`, and a key in `ODIR_LLM_API_KEY`. It sends a request only after the API button is clicked. Photos, identifiers, age, and sex stay local. Both formats in the Step 9 export are generated in memory.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+```
 
 ## Publish to GitHub
 

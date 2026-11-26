@@ -6,40 +6,26 @@ from tempfile import NamedTemporaryFile
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image, ImageOps
+from PIL import Image
 from sklearn.metrics import average_precision_score
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision.models import ResNet18_Weights, resnet18
-from torchvision.transforms import functional as TF
+
+from src.preprocessing import IMAGE_SIZE, PREPROCESSING, prepare_fundus
 
 from .build_patient_manifest import LABELS, ROOT
 from .build_patient_splits import SEED
 
 
 EYES = {"left_eye": ("left_path",), "both_eyes": ("left_path", "right_path")}
-IMAGE_SIZE = 224
 PRETRAINED = ResNet18_Weights.IMAGENET1K_V1
-PREPROCESSING = "exif_rgb_bilinear_letterbox_imagenet"
 
 
 def cuda_device():
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for image model runs. Run scripts/check_training_gpu.py.")
     return torch.device("cuda:0")
-
-
-def prepare_fundus(photo):
-    """Return the normalized image and its content box in model coordinates."""
-    image = ImageOps.exif_transpose(photo).convert("RGB")
-    resized = ImageOps.contain(image, (IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.BILINEAR)
-    x = round((IMAGE_SIZE - resized.width) / 2)
-    y = round((IMAGE_SIZE - resized.height) / 2)
-    padded = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE))
-    padded.paste(resized, (x, y))
-    normalization = PRETRAINED.transforms()
-    tensor = TF.normalize(TF.to_tensor(padded), normalization.mean, normalization.std)
-    return tensor, (x, y, x + resized.width, y + resized.height)
 
 
 class FundusDataset(Dataset):
