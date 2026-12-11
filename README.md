@@ -2,7 +2,17 @@
 
 Local research prototype for eight ODIR patient labels using single-eye and paired-eye ResNet-18 models. Includes a Streamlit interface, Grad-CAM explanations, a research notebook, and data preparation scripts.
 
-See [the project guide](ODIR_PROJECT_GUIDE.md) for the experiment plan and recorded results. This is a research demo; clinical review and independent disease validation remain pending.
+This is a research demo. Clinical review and independent disease validation remain pending.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`app.py`](app.py) | Streamlit demo for paired retinal photos |
+| [`src/`](src/) | Image quality, inference, calibration, and clinical explanations |
+| [`scripts/`](scripts/) and [`tests/`](tests/) | Data preparation, training, evaluation, and automated checks |
+| [`notebooks/odir-workbook.ipynb`](notebooks/odir-workbook.ipynb) | Runnable research notebook for exploration and experiments |
+| [`docs/`](docs/) | [Project guide and recorded results](docs/project-guide.md), [v2 design review](docs/design/v2-design-review.md), and [Codex workflows](docs/codex-skills.md) |
 
 ## Setup on Windows
 
@@ -37,7 +47,7 @@ Rebuild patient metadata and fixed splits:
 .\.venv\Scripts\python.exe -m scripts.build_patient_splits
 ```
 
-Open `ODIR_Workbook.ipynb`, select `.venv` as the kernel, and follow the numbered steps for exploration, training, and evaluation. The included `evaluation/thresholds.csv` belongs to the recorded model run; regenerate thresholds when retraining.
+Open [the research notebook](notebooks/odir-workbook.ipynb), select `.venv` as the kernel, and follow the numbered steps for exploration, training, and evaluation. The tracked notebook is kept without saved outputs. The included `evaluation/thresholds.csv` belongs to the recorded model run; regenerate thresholds when retraining.
 
 ## Verify v2 Phase 1
 
@@ -70,7 +80,7 @@ Open `evaluation/augmentation_audit.png` for one raw training eye and three augm
 .\.venv\Scripts\python.exe -m scripts.train_v2 --smoke-test --loss wbce --use-demographics
 ```
 
-The smoke runs each use 10 training microbatches and report peak allocated and reserved CUDA memory. The first run may download the TorchVision weights into `checkpoints/.torch-hub/`. Run the full vision-only recipe with `..venv\Scripts\python.exe -m scripts.train_v2` after the smoke check. The best validation checkpoint is saved to `checkpoints/both_eyes_v2.pt`. Add `--use-demographics` for the separate `checkpoints/both_eyes_v2_demographics.pt` run.
+The smoke runs each use 10 training microbatches and report peak allocated and reserved CUDA memory. The first run may download the TorchVision weights into `checkpoints/.torch-hub/`. Run the full vision-only recipe with `.\.venv\Scripts\python.exe -m scripts.train_v2` after the smoke check. The best validation checkpoint is saved to `checkpoints/both_eyes_v2.pt`. Add `--use-demographics` for the separate `checkpoints/both_eyes_v2_demographics.pt` run.
 
 ## Verify v2 Phase 4
 
@@ -98,13 +108,6 @@ The default analyzer uses an installed model on the local Ollama endpoint when a
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-## Publish to GitHub
+## Preparing a GitHub change
 
-Create an empty repository in your GitHub account, then run:
-
-```powershell
-git remote add origin https://github.com/YOUR_USERNAME/Ocular_Disease_recognition.git
-git push -u origin main
-```
-
-The local repository is initialized separately from GitHub. Review staged files before committing; notebook outputs may contain local dataset examples.
+Clear notebook outputs before committing. Use `git status --short` and `git diff --cached --stat` to review staged changes. Keep dataset files, patient metadata, checkpoints, generated evaluation outputs, logs, and local notes in the ignored paths defined in [`.gitignore`](.gitignore).

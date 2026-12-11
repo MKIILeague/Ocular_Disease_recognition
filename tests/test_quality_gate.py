@@ -74,6 +74,16 @@ class AppStateTests(unittest.TestCase):
         self.assertIn("Urgent retinal symptoms", app.warning[0].value)
         self.assertFalse(app.exception)
 
+    def test_unavailable_demo_keeps_photo_source_available(self) -> None:
+        with patch("pandas.read_csv", side_effect=FileNotFoundError("missing manifest")), patch(
+            "src.inference.load_vision_engine",
+        ) as load:
+            app = AppTest.from_file(self.app_path).run(timeout=25)
+        self._assert_banner(app)
+        self.assertIn("switch to Upload photos", app.error[0].value)
+        self.assertIn("Upload photos", app.radio[0].options)
+        load.assert_not_called()
+
     def test_low_quality_and_unsupported_states_block_inference_and_analysis(self) -> None:
         cases = ((LOW_QUALITY, "Image quality too low"), (UNSUPPORTED, "Unsupported image"))
         for state, title in cases:

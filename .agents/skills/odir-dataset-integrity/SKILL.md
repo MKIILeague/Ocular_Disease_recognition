@@ -5,7 +5,7 @@ description: Audit ODIR metadata, patient splits, image references, eye laterali
 
 # ODIR Dataset Integrity
 
-Read repository `AGENTS.md` and the dataset and split sections of `ODIR_PROJECT_GUIDE.md`. Use repository-relative paths and `.\.venv\Scripts\python.exe` from the root.
+Read repository `AGENTS.md` and the dataset and split sections of `docs/project-guide.md`. Use repository-relative paths and `.\.venv\Scripts\python.exe` from the root.
 
 ## Access and provenance
 

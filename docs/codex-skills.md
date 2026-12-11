@@ -94,7 +94,7 @@ Finish without rebuilding metadata or starting training.
 
 ```text
 Use $odir-model-evaluation from .agents/skills/odir-model-evaluation/SKILL.md.
-Read README.md and the recorded experiment sections of ODIR_PROJECT_GUIDE.md.
+Read README.md and the recorded experiment sections of docs/project-guide.md.
 Inspect exact named v1/v2 checkpoint and evaluation artifact paths as needed.
 Explain which experiment code is implemented, which models have saved artifacts,
 which metrics are already measured, and what prerequisites remain for v2.

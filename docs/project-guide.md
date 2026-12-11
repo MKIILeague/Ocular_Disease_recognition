@@ -12,10 +12,10 @@ ODIR-5K (Ocular Disease Intelligent Recognition) is a supervised image classific
 
 | Asset | Contents verified in this checkout |
 | --- | --- |
-| [Original annotations](ODIR-5K/ODIR-5K/data.xlsx) | 3,500 unique training patients. Each has an ID, age, sex, left and right filenames, diagnostic keywords for each eye, and eight binary patient labels. |
+| `ODIR-5K/ODIR-5K/data.xlsx` | 3,500 unique training patients. Each has an ID, age, sex, left and right filenames, diagnostic keywords for each eye, and eight binary patient labels. |
 | `ODIR-5K/ODIR-5K/Training Images/` | 7,000 JPEGs. Both eye images are present for every patient in the workbook. |
 | `ODIR-5K/ODIR-5K/Testing Images/` | 1,000 JPEGs for 500 different patient IDs. These IDs have no matching annotations in the local workbook. |
-| [Derived metadata](full_df.csv) and `preprocessed_images/` | 6,392 CSV rows and matching JPEGs for 3,358 training patients. Of these, 3,034 have two derived images and 324 have one. Use `preprocessed_images/<filename>` to open a derived image. The `filepath` column records paths from the original preprocessing environment. |
+| `full_df.csv` and `preprocessed_images/` | 6,392 CSV rows and matching JPEGs for 3,358 training patients. Of these, 3,034 have two derived images and 324 have one. Use `preprocessed_images/<filename>` to open a derived image. The `filepath` column records paths from the original preprocessing environment. |
 
 ## The eight patient labels
 
@@ -85,17 +85,30 @@ A finished project can include an exploratory notebook, a reproducible patient s
 
 Work through one item per session and review its output before continuing.
 
-Open this folder in VS Code and install the recommended Python and Jupyter extensions. Open the [ODIR project workbook](ODIR_Workbook.ipynb), then choose **Select Kernel → Python Environments → .venv**. Run each cell with **Shift+Enter**. VS Code starts the local Python kernel. For a fresh environment, install the dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+Open this folder in VS Code and install the recommended Python and Jupyter extensions. Open the [ODIR project workbook](../notebooks/odir-workbook.ipynb), then choose **Select Kernel → Python Environments → .venv**. Run each cell with **Shift+Enter**. VS Code starts the local Python kernel. For a fresh environment, install the dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 
 - [x] **1. Audit the local data.** The working `.venv` uses Python 3.14.5. The audit found 3,500 labeled patients, 7,000 original training JPEGs, and all 6,392 images referenced by the CSV. For patient `0`, the workbook assigns `C` to the patient. The derived CSV assigns `C` to the left image and `N` to the right image.
-- [x] **2. Build the patient manifest.** [patient_manifest.csv](patient_manifest.csv) contains 3,500 unique patient IDs, the recorded age and sex, both original image paths, and eight binary workbook labels in `N, D, G, C, A, H, M, O` order. All 7,000 paths resolve from the repository root. To rebuild and validate the manifest, run `.\.venv\Scripts\python.exe .\scripts\build_patient_manifest.py` from the root.
-- [x] **3. Fix the evaluation splits.** [patient_splits.csv](patient_splits.csv) records 2,450 training, 525 validation, and 525 holdout patients using seed 42 and a 70/15/15 target. Each patient appears once, no exact image is shared across splits, and each split has positives for all eight labels. Run `.\.venv\Scripts\python.exe -m scripts.build_patient_splits` to regenerate the assignments. Step 3 in the workbook shows the per-label counts.
-- [x] **4. Explore the training data.** The [ODIR workbook](ODIR_Workbook.ipynb) records label counts and co-occurrence, recorded age and sex by label, original and derived image coverage and dimensions, and a visual comparison of paired photos for two training patients. Carry the findings in the workbook into the baseline and image experiments.
-- [x] **5. Establish baselines.** The [ODIR workbook](ODIR_Workbook.ipynb) fits the training-prevalence baseline and one age-and-recorded-sex logistic regression per label. On 525 validation patients, macro average precision was 0.146 for prevalence and 0.205 for demographics. Step 7 covers threshold selection and final holdout performance.
-- [x] **6. Train the image models.** The [ODIR workbook](ODIR_Workbook.ipynb) records three epochs per model with two patients per batch on the RTX 3050 Ti. Final validation macro AP was 0.478 for the left-eye model and 0.542 for the paired-eye model. Both checkpoints in `checkpoints/` reproduced a validation patient's scores on CUDA after reload.
-- [x] **7. Evaluate on held-out patients.** The [ODIR workbook](ODIR_Workbook.ipynb) records validation-selected [thresholds](evaluation/thresholds.csv), [holdout scores](evaluation/holdout_scores.csv), per-label metrics, and subgroup checks. On 525 holdout patients, paired-eye macro AP was 0.481 versus 0.429 for the left eye. The paired bootstrap 95% interval for the difference was 0.009 to 0.092. The subgroup checks use recorded age, sex, and image width. Image gradability and an abstention rule still need their own evaluation.
+- [x] **2. Build the patient manifest.** `patient_manifest.csv` contains 3,500 unique patient IDs, the recorded age and sex, both original image paths, and eight binary workbook labels in `N, D, G, C, A, H, M, O` order. All 7,000 paths resolve from the repository root. To rebuild and validate the manifest, run `.\.venv\Scripts\python.exe .\scripts\build_patient_manifest.py` from the root.
+- [x] **3. Fix the evaluation splits.** `patient_splits.csv` records 2,450 training, 525 validation, and 525 holdout patients using seed 42 and a 70/15/15 target. Each patient appears once, no exact image is shared across splits, and each split has positives for all eight labels. Run `.\.venv\Scripts\python.exe -m scripts.build_patient_splits` to regenerate the assignments. Step 3 in the workbook shows the per-label counts.
+- [x] **4. Explore the training data.** The [ODIR workbook](../notebooks/odir-workbook.ipynb) records label counts and co-occurrence, recorded age and sex by label, original and derived image coverage and dimensions, and a visual comparison of paired photos for two training patients. Carry the findings in the workbook into the baseline and image experiments.
+- [x] **5. Establish baselines.** The [ODIR workbook](../notebooks/odir-workbook.ipynb) fits the training-prevalence baseline and one age-and-recorded-sex logistic regression per label. On 525 validation patients, macro average precision was 0.146 for prevalence and 0.205 for demographics. Step 7 covers threshold selection and final holdout performance.
+- [x] **6. Train the image models.** The [ODIR workbook](../notebooks/odir-workbook.ipynb) records three epochs per model with two patients per batch on the RTX 3050 Ti. Final validation macro AP was 0.478 for the left-eye model and 0.542 for the paired-eye model. Both checkpoints in `checkpoints/` reproduced a validation patient's scores on CUDA after reload.
+- [x] **7. Evaluate on held-out patients.** The [ODIR workbook](../notebooks/odir-workbook.ipynb) records validation-selected [thresholds](../evaluation/thresholds.csv), holdout scores in `evaluation/holdout_scores.csv`, per-label metrics, and subgroup checks. On 525 holdout patients, paired-eye macro AP was 0.481 versus 0.429 for the left eye. The paired bootstrap 95% interval for the difference was 0.009 to 0.092. The subgroup checks use recorded age, sex, and image width. Image gradability and an abstention rule still need their own evaluation.
 - [x] **8. Build the local demo.** Run `.\.venv\Scripts\python.exe -m streamlit run app.py` from the VS Code terminal and open `http://127.0.0.1:8501`. Choose **Upload photos**, add the left and right color fundus JPEGs, and confirm that the photos are from the same person and correctly labeled. The app shows eight CUDA model scores, validation thresholds, and optional Grad-CAM overlays for pairs that pass its checks. **Reviewed demo** provides sample pairs.
-- [ ] **9. Review the limits.** The [ODIR workbook](ODIR_Workbook.ipynb) records the ODIR coverage audit and an independent MSHF benchmark. The frozen gate accepted 149 of 156 native JPEGs graded unusable. The app supports personal experimentation on localhost. Independent disease-label validation and clinical wording review remain separate from the local demo workflow.
+- [ ] **9. Review the limits.** The [ODIR workbook](../notebooks/odir-workbook.ipynb) records the ODIR coverage audit and an independent MSHF benchmark. The frozen gate accepted 149 of 156 native JPEGs graded unusable. The app supports personal experimentation on localhost. Independent disease-label validation and clinical wording review remain separate from the local demo workflow.
+
+### Local data and saved model checks
+
+The manifest and split files agree on all 3,500 patient IDs. Every split has positives for all eight labels. All 7,000 original image references and 6,392 derived image references resolve locally. The derived CSV covers 3,358 patients, so use the manifest for complete paired-eye coverage. Eye suffixes match their metadata, and SHA-256 checks of the referenced original images found no exact duplicates across splits.
+
+The 525 rows in `evaluation/holdout_scores.csv` match the frozen holdout IDs and manifest labels. The following v1 metrics were calculated from those saved scores. AP uses the score ranking. Precision, recall, and F1 use each model's validation cutoff from `evaluation/thresholds.csv`. Macro averages give each ODIR label equal weight.
+
+| Model | Macro AP | Macro precision | Macro recall | Macro F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Left-eye ResNet-18 | 0.429 | 0.449 | 0.556 | 0.463 |
+| Paired-eye ResNet-18 | 0.481 | 0.407 | 0.610 | 0.475 |
+
+These are whole-cohort results using the saved predictions. The app's image-quality and deferral rules were outside this calculation. Both v1 checkpoints are present locally. The v2 evaluator and calibration code are implemented, and a v2 result requires a trained checkpoint, its matching calibration and cutoff file, and saved holdout outputs. Those v2 assets were absent in this checkout. The demographics run uses its own checkpoint and evaluation directory.
 
 ### Step 9 clinician review checklist
 
@@ -113,7 +126,7 @@ For external testing of the disagreement rule, use de-identified, same-visit lef
 
 ### Reproduce the MSHF gradability benchmark
 
-The [frozen per-image v1 results](evaluation/mshf_v1_gate_results.csv) use Jin and colleagues' MSHF v1 conventional fundus subset and its overall-quality grades. The CSV contains source filenames, published grades, and gate outcomes. To compare both gates on the official archive, run `.\.venv\Scripts\python.exe -m scripts.evaluate_mshf_quality --archive "path/to/MSHF dataset.zip"`. The comparison writes new per-image and confusion CSVs under `evaluation/`. To read the archive remotely, install `"fsspec[http]"` in `.venv` and run the same module without `--archive`. [Jin et al., 2023](https://doi.org/10.1038/s41597-023-02188-x) · [MSHF v1 archive, CC BY 4.0](https://doi.org/10.6084/m9.figshare.21507564.v1)
+The frozen per-image v1 results in `evaluation/mshf_v1_gate_results.csv` use Jin and colleagues' MSHF v1 conventional fundus subset and its overall-quality grades. The CSV contains source filenames, published grades, and gate outcomes. To compare both gates on the official archive, run `.\.venv\Scripts\python.exe -m scripts.evaluate_mshf_quality --archive "path/to/MSHF dataset.zip"`. The comparison writes new per-image and confusion CSVs under `evaluation/`. To read the archive remotely, install `"fsspec[http]"` in `.venv` and run the same module without `--archive`. [Jin et al., 2023](https://doi.org/10.1038/s41597-023-02188-x) · [MSHF v1 archive, CC BY 4.0](https://doi.org/10.6084/m9.figshare.21507564.v1)
 
 ## Part 1 — Set up Python and audit the dataset
 

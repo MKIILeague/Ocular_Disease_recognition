@@ -5,7 +5,7 @@ description: Review ODIR experiment artifacts, evaluation code, calibration, thr
 
 # ODIR Model Evaluation
 
-Read repository `AGENTS.md`, `README.md`, and relevant experiment sections in `ODIR_PROJECT_GUIDE.md`. Use `.\.venv\Scripts\python.exe` from the root. Never recursively scan, list, or search `ODIR-5K/`, `preprocessed_images/`, or `.venv/`.
+Read repository `AGENTS.md`, `README.md`, and relevant experiment sections in `docs/project-guide.md`. Use `.\.venv\Scripts\python.exe` from the root. Never recursively scan, list, or search `ODIR-5K/`, `preprocessed_images/`, or `.venv/`.
 
 ## Establish the experiment
 

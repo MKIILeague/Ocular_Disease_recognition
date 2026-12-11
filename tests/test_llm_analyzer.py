@@ -1,6 +1,7 @@
 """Grounding, privacy, backend validation, and export checks."""
 
 from copy import deepcopy
+from http.client import IncompleteRead
 import json
 import unittest
 from unittest.mock import patch
@@ -106,6 +107,14 @@ class LLMAnalyzerTests(unittest.TestCase):
             post.return_value = {"response": '{"duplicate": 0, "duplicate": 1}'}
             self.assertEqual(generate_clinical_analysis(payload), grounded)
         with patch("src.llm_analyzer._has_local_ollama_model", side_effect=URLError("offline")):
+            self.assertEqual(generate_clinical_analysis(payload), grounded)
+
+    def test_truncated_backend_response_uses_grounded_report(self) -> None:
+        payload = payload_with_codes()
+        grounded = generate_clinical_analysis(payload, "fallback")
+        with patch("src.llm_analyzer._has_local_ollama_model", return_value=True), patch(
+            "src.llm_analyzer._post_json", side_effect=IncompleteRead(b"partial response"),
+        ):
             self.assertEqual(generate_clinical_analysis(payload), grounded)
 
     def test_remote_api_uses_explicit_opt_in_and_strips_demographics(self) -> None:

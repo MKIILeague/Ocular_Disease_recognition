@@ -7,7 +7,7 @@ from torchvision.models import resnet18
 
 def main():
     if not torch.cuda.is_available():
-        raise SystemExit("CUDA is unavailable. Check the GPU setup in ODIR_PROJECT_GUIDE.md.")
+        raise SystemExit("CUDA is unavailable. Check the GPU setup in docs/project-guide.md.")
 
     device = torch.device("cuda:0")
     model = resnet18(weights=None, num_classes=8).to(device).train()

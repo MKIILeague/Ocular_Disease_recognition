@@ -5,7 +5,7 @@ description: Improve the ODIR Streamlit interface, findings presentation, access
 
 # ODIR UI and UX
 
-Read repository `AGENTS.md` and the relevant sections of `ODIR_PROJECT_GUIDE.md`. Start with `app.py` and `scripts/odir_display.py`, then inspect only dependencies needed for the requested change.
+Read repository `AGENTS.md` and the relevant sections of `docs/project-guide.md`. Start with `app.py` and `scripts/odir_display.py`, then inspect only dependencies needed for the requested change.
 
 ## Workspace and model boundaries
 

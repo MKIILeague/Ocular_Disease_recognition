@@ -84,10 +84,24 @@ def _zoomed(photo: Image.Image, zoom: float) -> Image.Image:
 
 
 def show_photos(photos: PhotoPair, zoom: float) -> None:
-    for column, photo, side in zip(st.columns(2), photos, EYE_LABELS, strict=True):
-        preview = _zoomed(photo, zoom)
-        preview.thumbnail((1100, 1100))
-        column.image(preview, caption=side, width="stretch")
+    with st.container(key="photo_pair"):
+        st.html("""
+            <style>
+            @media (max-width: 640px) {
+                .st-key-photo_pair [data-testid="stHorizontalBlock"] {
+                    flex-direction: column;
+                }
+                .st-key-photo_pair [data-testid="stColumn"] {
+                    width: 100%;
+                    flex: 1 1 auto;
+                }
+            }
+            </style>
+        """)
+        for column, photo, side in zip(st.columns(2), photos, EYE_LABELS, strict=True):
+            preview = _zoomed(photo, zoom)
+            preview.thumbnail((1100, 1100))
+            column.image(preview, caption=side, width="stretch")
 
 
 def _vessel_preview(photo: Image.Image) -> Image.Image:
@@ -135,10 +149,6 @@ def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str
     if borderline:
         summary += f" **Borderline:** {', '.join(borderline)}."
     st.info(summary)
-    baseline_signal = describe_signal_relative_to_cutoff(
-        baseline["Raw score"], baseline["Validation cutoff"], baseline["Band"],
-    )
-    st.badge(f"{baseline['Display label']} · {baseline_signal} · Research reference only", color="gray")
     st.caption(
         "These uncalibrated v1 research scores compare retinal patterns with each category's validation cutoff. "
         "They do not give a medical diagnosis or percentage risk."
@@ -149,8 +159,7 @@ def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str
         st.caption("An eye-care professional can review the photos alongside an eye examination.")
 
     if flagged or borderline:
-        st.caption("Each bar is aligned so the vertical marker is that category's own research cutoff, "
-                   "allowing side-by-side comparison.")
+        st.caption("The center marker on each bar shows that category’s research cutoff.")
     for row in findings:
         band = row["Band"]
         if band == NOT_FLAGGED:
@@ -176,6 +185,14 @@ def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str
     if not_flagged:
         with st.expander(f"Not flagged categories ({len(not_flagged)})"):
             st.markdown("\n".join(f"- {label}" for label in not_flagged))
+
+    with st.expander(baseline["Display label"]):
+        reference = DISPLAY_BY_CODE[baseline["Code"]]
+        st.write(reference.plain_description)
+        st.badge("Research reference", color="gray")
+        st.caption(describe_signal_relative_to_cutoff(
+            baseline["Raw score"], baseline["Validation cutoff"], baseline["Band"],
+        ))
 
     with st.expander("Technical research scores & validation cutoffs"):
         if engine.model_version == MODEL_V1:
@@ -240,7 +257,12 @@ def main() -> None:
             return
     else:
         choice = st.selectbox("Example", list(DEMO_IDS))
-        inputs = demo_pair(choice)
+        try:
+            inputs = demo_pair(choice)
+        except (OSError, KeyError, ValueError):
+            st.session_state.pop("clinical_report", None)
+            st.error("This demo pair is unavailable. Choose another example or switch to Upload photos.")
+            return
 
     (left_quality, left_photo), (right_quality, right_photo) = map(assess_jpeg, inputs)
     quality = (left_quality, right_quality)
@@ -294,8 +316,10 @@ def main() -> None:
 
     st.subheader(STATE_LABELS[RESEARCH_RESULT])
     show_scores(prediction, engine, names)
+    st.subheader("Retinal photos")
     view = st.radio("Photo view", ["Original", "CLAHE Vessel View", "Grad-CAM Overlay"], horizontal=True)
-    zoom = st.slider("Photo zoom", 1.0, 3.0, 1.0, 0.25)
+    zoom = st.slider("Photo zoom", 1.0, 3.0, 1.0, 0.25, format="%.2fx",
+                     help="Zoom crops both photos around their centers. Set it to 1× to see the full photos.")
     selected = (
         st.selectbox("Overlay category", LABELS, format_func=lambda code: f"{DISPLAY_BY_CODE[code].display_name} ({code})")
         if view == "Grad-CAM Overlay" else None

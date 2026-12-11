@@ -9,7 +9,7 @@
 
 ## Local Commands and Validation
 
-This checkout contains data assets only. Use PowerShell from the repository root to inspect the metadata and find CSV rows whose preprocessed image is missing.
+Use PowerShell from the repository root. The application starts in `app.py`, model and analyzer code live in `src/`, and tests live in `tests/`. See `docs/project-guide.md` for the experiment workflow and `notebooks/odir-workbook.ipynb` for the research workbook. Use the following commands to inspect metadata and find missing preprocessed images.
 
 ```powershell
 Get-Content -LiteralPath './full_df.csv' -TotalCount 1

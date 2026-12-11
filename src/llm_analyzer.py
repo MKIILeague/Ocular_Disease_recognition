@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from functools import lru_cache
+from http.client import HTTPException
 import json
 import math
 import os
@@ -317,11 +318,13 @@ def _has_local_ollama_model(model: str) -> bool:
     if re.search(r"(?:^|[:_-])cloud(?:$|[:_-])", model, re.IGNORECASE):
         return False
     names = (model, model + ":latest") if ":" not in model else (model,)
-    installed = _read_json(Request(OLLAMA_TAGS), timeout=2)
+    models = _read_json(Request(OLLAMA_TAGS), timeout=2).get("models")
+    if not isinstance(models, list):
+        return False
     return any(
         entry.get("name") in names and type(entry.get("size")) is int and entry["size"] > 0
         and not entry.get("remote_host") and not entry.get("remote_model")
-        for entry in installed["models"] if isinstance(entry, dict)
+        for entry in models if isinstance(entry, dict)
     )
 
 
@@ -364,7 +367,9 @@ def generate_clinical_analysis(payload: dict[str, Any], backend: str = "auto") -
                 "options": {"temperature": 0},
             }, timeout=45)
             content = data["response"]
+        if not isinstance(content, str):
+            return approved
         candidate = _strict_json(content)
         return candidate if validate_llm_output(candidate, payload) else approved
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
+    except (HTTPException, URLError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
         return approved
