@@ -68,9 +68,10 @@ def validation_scores(model, batches, device):
     return np.concatenate(scores)
 
 
-def load_image_model(mode):
-    """Load and check a local trained model on CUDA."""
-    device = cuda_device()
+def load_image_model(mode, *, device=None):
+    """Load and check a local model on the requested device, defaulting to CUDA."""
+    if device is None:
+        device = cuda_device()
     checkpoint = torch.load(ROOT / "checkpoints" / f"{mode}.pt", map_location="cpu", weights_only=True)
     if (
         checkpoint["mode"] != mode

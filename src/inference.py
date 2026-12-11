@@ -199,10 +199,10 @@ def _calibration_artifact(path: Path, checkpoint: Path) -> tuple[np.ndarray, Pla
 
 
 def load_vision_engine() -> VisionEngine:
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     if V2_CHECKPOINT.is_file() and V2_THRESHOLDS.is_file():
         try:
             thresholds, calibrator = _calibration_artifact(V2_THRESHOLDS, V2_CHECKPOINT)
-            device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
             paired, metadata = load_v2_model(V2_CHECKPOINT, device)
             prep = metadata["preprocessing"]
             scaler = None
@@ -219,7 +219,7 @@ def load_vision_engine() -> VisionEngine:
             note = "V2 weights or calibration could not be verified. This result uses the v1 fallback."
     else:
         note = "V2 weights or validation calibration are unavailable. This result uses the v1 fallback."
-    paired, left, device, thresholds = load_demo_models()
+    paired, left, device, thresholds = load_demo_models(device=device)
     cutoffs = thresholds["both_eyes"].to_numpy(dtype=float)
     score_bands(np.zeros(len(LABELS)), cutoffs)
     return VisionEngine(

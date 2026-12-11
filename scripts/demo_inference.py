@@ -14,9 +14,9 @@ from .input_quality import conflicting_labels
 from .train_image_models import LABELS, ROOT, load_image_model
 
 
-def load_demo_models():
-    paired, device, _ = load_image_model("both_eyes")
-    left, _, _ = load_image_model("left_eye")
+def load_demo_models(*, device=None):
+    paired, device, _ = load_image_model("both_eyes", device=device)
+    left, _, _ = load_image_model("left_eye", device=device)
     thresholds = pd.read_csv(ROOT / "evaluation" / "thresholds.csv", index_col="Label")
     return paired, left, device, thresholds.loc[LABELS]
 
@@ -24,7 +24,9 @@ def load_demo_models():
 def predict_pair(models, photos):
     paired, left, device, thresholds = models
     inputs = torch.stack([prepare_fundus(photo)[0] for photo in photos]).unsqueeze(0).to(device)
-    with torch.inference_mode(), torch.autocast(device_type="cuda", dtype=torch.float16):
+    with torch.inference_mode(), torch.autocast(
+        device_type=device.type, dtype=torch.float16, enabled=device.type == "cuda",
+    ):
         paired_logits = paired(inputs)
         left_logits = left(inputs[:, :1])
     scores = paired_logits.float().sigmoid()[0].cpu().numpy()

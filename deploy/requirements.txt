@@ -1,0 +1,14 @@
+# Streamlit Community Cloud: Python 3.14, Linux x86-64, CPU wheels.
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl#sha256=f8481ea9088e4e5b81178a75aabdbb658bde8639bc1a15fd5d8f930abc966735
+torchvision @ https://download-r2.pytorch.org/whl/cpu/torchvision-0.26.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl#sha256=78e88d0a57bfadcd17042aa92fe4dd1059e48fcaa2e54a10ac7f438c2eca10d5
+altair==6.3.0
+captum==0.9.0
+huggingface-hub==1.22.0
+matplotlib==3.11.2
+numpy==2.5.5
+opencv-python-headless==4.13.0.92
+pandas==3.1.1
+pillow==13.0.0
+scikit-learn==1.9.1
+scipy==1.18.1
+streamlit==1.67.0

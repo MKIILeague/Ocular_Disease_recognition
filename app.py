@@ -212,9 +212,9 @@ def show_review_downloads(quality: tuple[QualityResult, QualityResult], state: s
                               mime="text/markdown", on_click="ignore")
 
 
-def show_clinical_analysis(payload: dict[str, Any]) -> dict[str, Any]:
+def show_clinical_analysis(payload: dict[str, Any], *, public_demo: bool = False) -> dict[str, Any]:
     st.subheader("Grounded clinical analysis")
-    backend = os.environ.get("ODIR_LLM_BACKEND", "auto")
+    backend = "fallback" if public_demo else os.environ.get("ODIR_LLM_BACKEND", "auto")
     api_requested = False
     if backend == "api":
         api_requested = st.button(
@@ -239,6 +239,7 @@ def show_clinical_analysis(payload: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> None:
     st.set_page_config(page_title="ODIR paired-eye research demo", layout="wide")
+    public_demo = os.environ.get("ODIR_PUBLIC_DEMO") == "1"
     show_urgent_banner()
     kb = load_clinical_kb()
     names = {entry["code"]: entry["name"] for entry in kb["categories"]}
@@ -248,7 +249,11 @@ def main() -> None:
     st.sidebar.markdown("An ophthalmologist can review the original photos alongside an eye examination.")
     st.sidebar.markdown(f"[Retinal detachment guidance]({kb['urgent_red_flags_source']})")
 
-    source = st.radio("Photo source", ["Demo photos", "Upload photos"], horizontal=True)
+    if public_demo:
+        st.info("Photos are processed on the demo server. Use only de-identified test photos you are permitted to share.")
+        source = "Upload photos"
+    else:
+        source = st.radio("Photo source", ["Demo photos", "Upload photos"], horizontal=True)
     if source == "Upload photos":
         st.info("In the MSHF benchmark, the experimental gate accepted 128 of 156 images graded unusable.")
         inputs = upload_pair()
@@ -286,14 +291,17 @@ def main() -> None:
         st.caption("Paired-eye ResNet-18 v1" if engine.model_version == MODEL_V1 else "Paired-eye ConvNeXt-Tiny v2")
         if engine.fallback_note:
             st.info(engine.fallback_note)
-        with st.expander("Patient context", expanded=engine.age_scaling is not None):
-            age_column, sex_column = st.columns(2)
-            age = age_column.number_input("Age in years", min_value=0, max_value=120, value=None, step=1)
-            sex = sex_column.selectbox("Recorded sex", ["Female", "Male"], index=None, placeholder="Optional")
+        age = sex = None
+        if not public_demo:
+            with st.expander("Patient context", expanded=engine.age_scaling is not None):
+                age_column, sex_column = st.columns(2)
+                age = age_column.number_input("Age in years", min_value=0, max_value=120, value=None, step=1)
+                sex = sex_column.selectbox("Recorded sex", ["Female", "Male"], index=None, placeholder="Optional")
         if engine.age_scaling is not None and (age is None or sex is None):
             st.session_state.pop("clinical_report", None)
             st.subheader(STATE_LABELS[INCONCLUSIVE])
-            st.info("This model checkpoint requires age and recorded sex before it can score the pair.")
+            st.info("This demo requires a model that scores photos alone." if public_demo else
+                    "This model checkpoint requires age and recorded sex before it can score the pair.")
             show_review_downloads(quality, INCONCLUSIVE, model_version=engine.model_version,
                                   decision_reason="demographics_required")
             return
@@ -353,7 +361,7 @@ def main() -> None:
         bands=prediction.bands, eye_scores=prediction.eye_scores, quality=quality, age=age, sex=sex,
         gradcam_regions=regions,
     )
-    report = show_clinical_analysis(payload)
+    report = show_clinical_analysis(payload, public_demo=public_demo)
     show_review_downloads(quality, RESEARCH_RESULT, payload=payload, clinical_report=report)
 
 

@@ -2,7 +2,7 @@
 
 Local research prototype for eight ODIR patient labels using single-eye and paired-eye ResNet-18 models. Includes a Streamlit interface, Grad-CAM explanations, a research notebook, and data preparation scripts.
 
-This is a research demo. Clinical review and independent disease validation remain pending.
+This is a research demo. Clinical review and independent disease validation remain pending. See [deployment](docs/deployment.md) to run the upload-only CPU container.
 
 ## Repository layout
 
@@ -16,7 +16,7 @@ This is a research demo. Clinical review and independent disease validation rema
 
 ## Setup on Windows
 
-The existing project was run with 64-bit Python 3.14.5 and an NVIDIA RTX 3050 Ti. Image training and inference currently require CUDA.
+The existing project was run with 64-bit Python 3.14.5 and an NVIDIA RTX 3050 Ti. Image training requires CUDA. The Streamlit app can also run inference on CPU.
 
 Run from the repository root in PowerShell:
 

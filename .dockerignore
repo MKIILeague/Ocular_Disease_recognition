@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!app.py
+!requirements.txt
+!.streamlit/
+!.streamlit/config.toml
+!evaluation/
+!evaluation/thresholds.csv
+!knowledge/
+!knowledge/odir_clinical_kb.json
+!scripts/
+!scripts/*.py
+!src/
+!src/*.py
