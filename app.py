@@ -13,19 +13,16 @@ import streamlit as st
 from PIL import Image, ImageOps
 
 from scripts.build_patient_manifest import LABELS, ROOT
-from scripts.odir_display import DISPLAY_BY_CODE, NO_FINDINGS, cutoff_bar_position, describe_signal_relative_to_cutoff
+from scripts.inspection_ui import BAND_COLORS, EYE_LABELS, PATTERN_KEY, apply_styles, inspection_workspace, select_pattern
+from scripts.odir_display import DISPLAY_BY_CODE, NO_FINDINGS, describe_signal_relative_to_cutoff
 from src.calibration import BAND_MARGIN, BORDERLINE, FLAGGED, INCONCLUSIVE, NOT_FLAGGED, RESEARCH_RESULT
-from src.inference import PhotoPair, VisionEngine, VisionResult, load_vision_engine, model_file_signatures
+from src.inference import PairAttribution, PhotoPair, VisionEngine, VisionResult, load_vision_engine, model_file_signatures
 from src.llm_analyzer import MODEL_V1, SECTIONS, build_vision_payload, generate_clinical_analysis, load_clinical_kb
-from src.preprocessing import apply_clahe
 from src.quality_gate import LOW_QUALITY, UNSUPPORTED, QualityResult, assess_jpeg
 from src.review_export import build_review_exports, clinical_sections
 
 DEMO_IDS = {"Demo pair": 7, "Diffuse haze example": 3, "Low-detail example": 2243}
-EYE_LABELS = ("Left eye", "Right eye")
-BAND_COLORS = {FLAGGED: "red", BORDERLINE: "orange", NOT_FLAGGED: "gray"}
 BAND_PRIORITY = {band: index for index, band in enumerate(BAND_COLORS)}
-SIGNAL_COLORS = {FLAGGED: "#B84343", BORDERLINE: "#A75A24"}
 STATE_LABELS = {
     UNSUPPORTED: "Unsupported image", LOW_QUALITY: "Image quality too low",
     INCONCLUSIVE: "Inconclusive", RESEARCH_RESULT: "Research result",
@@ -76,40 +73,6 @@ def show_urgent_banner() -> None:
         st.warning(f"**Urgent retinal symptoms**  \n{kb['urgent_red_flags']}")
 
 
-def _zoomed(photo: Image.Image, zoom: float) -> Image.Image:
-    return photo.crop((
-        round(photo.width * (1 - 1 / zoom) / 2), round(photo.height * (1 - 1 / zoom) / 2),
-        round(photo.width * (1 + 1 / zoom) / 2), round(photo.height * (1 + 1 / zoom) / 2),
-    ))
-
-
-def show_photos(photos: PhotoPair, zoom: float) -> None:
-    with st.container(key="photo_pair"):
-        st.html("""
-            <style>
-            @media (max-width: 640px) {
-                .st-key-photo_pair [data-testid="stHorizontalBlock"] {
-                    flex-direction: column;
-                }
-                .st-key-photo_pair [data-testid="stColumn"] {
-                    width: 100%;
-                    flex: 1 1 auto;
-                }
-            }
-            </style>
-        """)
-        for column, photo, side in zip(st.columns(2), photos, EYE_LABELS, strict=True):
-            preview = _zoomed(photo, zoom)
-            preview.thumbnail((1100, 1100))
-            column.image(preview, caption=side, width="stretch")
-
-
-def _vessel_preview(photo: Image.Image) -> Image.Image:
-    preview = photo.copy()
-    preview.thumbnail((1100, 1100))
-    return apply_clahe(preview)
-
-
 def show_brightness(photos: PhotoPair) -> None:
     rows = []
     edges = np.linspace(0, 256, 33)
@@ -129,20 +92,23 @@ def show_brightness(photos: PhotoPair) -> None:
     st.altair_chart(histogram, width="stretch")
 
 
-def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str]) -> None:
+def score_rows(result: VisionResult, engine: VisionEngine, categories: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     rows = [
-        {"Code": code, "ODIR category": names[code], "Display label": DISPLAY_BY_CODE[code].display_name,
+        {"Code": code, "ODIR category": categories[code]["name"], "Display label": DISPLAY_BY_CODE[code].display_name,
          "Raw score": score, "Validation cutoff": cutoff, "Diff from cutoff": score - cutoff, "Band": band}
         for code, score, cutoff, band in zip(LABELS, result.scores, engine.thresholds, result.bands, strict=True)
     ]
-    baseline = next(row for row in rows if DISPLAY_BY_CODE[row["Code"]].role == "baseline")
     findings = sorted(
         (row for row in rows if DISPLAY_BY_CODE[row["Code"]].role == "finding"),
         key=lambda row: (BAND_PRIORITY[row["Band"]], -row["Diff from cutoff"]),
     )
+    return rows, findings
+
+
+def show_findings_summary(findings: list[dict], model_version: str) -> None:
     flagged = [row["Display label"] for row in findings if row["Band"] == FLAGGED]
     borderline = [row["Display label"] for row in findings if row["Band"] == BORDERLINE]
-    summary = NO_FINDINGS
+    summary = "No finding reached the flagged band." if borderline else NO_FINDINGS
     if flagged:
         noun = "pattern" if len(flagged) == 1 else "patterns"
         summary = f"{len(flagged)} retinal {noun} flagged for follow-up review ({', '.join(flagged)})."
@@ -152,40 +118,29 @@ def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str
     st.caption(
         "These uncalibrated v1 research scores compare retinal patterns with each category's validation cutoff. "
         "They do not give a medical diagnosis or percentage risk."
-        if engine.model_version == MODEL_V1 else
+        if model_version == MODEL_V1 else
         "These calibrated patient-level model scores are compared with each category's validation cutoff for research use."
     )
     if not flagged:
         st.caption("An eye-care professional can review the photos alongside an eye examination.")
 
-    if flagged or borderline:
-        st.caption("The center marker on each bar shows that category’s research cutoff.")
+
+def show_score_details(
+    rows: list[dict], findings: list[dict], model_version: str, selected: str | None, coordinates: dict[str, str],
+) -> None:
+    st.subheader("All finding categories")
+    st.caption("Choose a finding to update the [retinal inspection viewer](#retinal-inspection) above.")
     for row in findings:
-        band = row["Band"]
-        if band == NOT_FLAGGED:
-            continue
-        category = DISPLAY_BY_CODE[row["Code"]]
-        score, cutoff = row["Raw score"], row["Validation cutoff"]
-        position = cutoff_bar_position(score, cutoff)
+        code, band = row["Code"], row["Band"]
         with st.container(border=True):
-            st.markdown(f"**{category.display_name}**")
-            st.badge(band, color=BAND_COLORS[band])
-            st.write(category.plain_description)
-            st.caption(describe_signal_relative_to_cutoff(score, cutoff, band))
-            st.html(f"""
-                <div aria-hidden="true" style="position:relative;height:0.5rem;border-radius:1rem;background:#dce6e4;margin:0.5rem 0">
-                    <div style="width:{position:.2%};height:100%;border-radius:inherit;background:{SIGNAL_COLORS[band]}"></div>
-                    <div style="position:absolute;left:50%;top:-0.2rem;bottom:-0.2rem;width:2px;
-                                transform:translateX(-50%);background:#17312f;box-shadow:0 0 0 1px white"></div>
-                </div>
-            """)
-            st.caption(category.eyecare_note)
+            name, action = st.columns((4, 1))
+            name.markdown(f"**{row['Display label']}**")
+            name.badge(band, color=BAND_COLORS[band])
+            action.button("Selected" if selected == code else "Inspect", key=f"inspect_{code}",
+                          disabled=selected == code, on_click=select_pattern, args=(code,),
+                          help=f"Inspect {row['Display label']} in the viewer above", width="stretch")
 
-    not_flagged = [row["Display label"] for row in findings if row["Band"] == NOT_FLAGGED]
-    if not_flagged:
-        with st.expander(f"Not flagged categories ({len(not_flagged)})"):
-            st.markdown("\n".join(f"- {label}" for label in not_flagged))
-
+    baseline = next(row for row in rows if row["Code"] == "N")
     with st.expander(baseline["Display label"]):
         reference = DISPLAY_BY_CODE[baseline["Code"]]
         st.write(reference.plain_description)
@@ -195,10 +150,19 @@ def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str
         ))
 
     with st.expander("Technical research scores & validation cutoffs"):
-        if engine.model_version == MODEL_V1:
+        if model_version == MODEL_V1:
             st.caption("Uncalibrated v1 research scores. The displayed bands use the original v1 validation cutoffs.")
         st.caption(f"The borderline band extends {BAND_MARGIN:.2f} on each side of the cutoff. The upper boundary is flagged.")
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.caption("Focus coordinates (x, y) are normalized to the full photo and shown for the inspected category only.")
+        table = pd.DataFrame(rows)
+        for side in EYE_LABELS:
+            table[f"{side} focus (x, y)"] = [coordinates.get(side) if code == selected else None for code in table["Code"]]
+        st.dataframe(table, hide_index=True, width="stretch")
+
+
+def clear_case() -> None:
+    for key in ("clinical_report", "inspection_case", "inspection_attribution", PATTERN_KEY):
+        st.session_state.pop(key, None)
 
 
 def show_review_downloads(quality: tuple[QualityResult, QualityResult], state: str, **details: Any) -> None:
@@ -240,11 +204,15 @@ def show_clinical_analysis(payload: dict[str, Any], *, public_demo: bool = False
 def main() -> None:
     st.set_page_config(page_title="ODIR paired-eye research demo", layout="wide")
     public_demo = os.environ.get("ODIR_PUBLIC_DEMO") == "1"
+    apply_styles()
     show_urgent_banner()
     kb = load_clinical_kb()
-    names = {entry["code"]: entry["name"] for entry in kb["categories"]}
-    st.title("Retinal photo review")
-    st.caption(kb["research_disclaimer"])
+    categories = {entry["code"]: entry for entry in kb["categories"]}
+    with st.container(key="retinal_header"):
+        st.caption("ODIR-5K · PAIRED-EYE RESEARCH DEMO")
+        st.title("Retinal photo review")
+        st.caption(kb["research_disclaimer"])
+        status = st.container()
     st.sidebar.header("Eye care")
     st.sidebar.markdown("An ophthalmologist can review the original photos alongside an eye examination.")
     st.sidebar.markdown(f"[Retinal detachment guidance]({kb['urgent_red_flags_source']})")
@@ -258,22 +226,23 @@ def main() -> None:
         st.info("In the MSHF benchmark, the experimental gate accepted 128 of 156 images graded unusable.")
         inputs = upload_pair()
         if inputs is None:
-            st.session_state.pop("clinical_report", None)
+            clear_case()
             return
     else:
         choice = st.selectbox("Example", list(DEMO_IDS))
         try:
             inputs = demo_pair(choice)
         except (OSError, KeyError, ValueError):
-            st.session_state.pop("clinical_report", None)
+            clear_case()
             st.error("This demo pair is unavailable. Choose another example or switch to Upload photos.")
             return
 
     (left_quality, left_photo), (right_quality, right_photo) = map(assess_jpeg, inputs)
     quality = (left_quality, right_quality)
     if left_photo is None or right_photo is None:
-        st.session_state.pop("clinical_report", None)
+        clear_case()
         state = UNSUPPORTED if any(result.status == UNSUPPORTED for result in quality) else LOW_QUALITY
+        status.badge(STATE_LABELS[state], color="red")
         st.subheader(STATE_LABELS[state])
         for eye, result in zip(EYE_LABELS, quality, strict=True):
             if not result.accepted:
@@ -288,7 +257,12 @@ def main() -> None:
     engine: VisionEngine | None = None
     try:
         engine = models(model_file_signatures())
-        st.caption("Paired-eye ResNet-18 v1" if engine.model_version == MODEL_V1 else "Paired-eye ConvNeXt-Tiny v2")
+        with status:
+            model_status, quality_status = st.columns(2)
+            model_status.badge("ResNet-18 v1" if engine.model_version == MODEL_V1 else "ConvNeXt-Tiny v2", color="blue")
+            has_haze = any(result.media_opacity_warning for result in quality)
+            quality_status.badge("Quality check passed with haze warning" if has_haze else "Quality check passed",
+                                 color="orange" if has_haze else "green")
         if engine.fallback_note:
             st.info(engine.fallback_note)
         age = sex = None
@@ -298,7 +272,7 @@ def main() -> None:
                 age = age_column.number_input("Age in years", min_value=0, max_value=120, value=None, step=1)
                 sex = sex_column.selectbox("Recorded sex", ["Female", "Male"], index=None, placeholder="Optional")
         if engine.age_scaling is not None and (age is None or sex is None):
-            st.session_state.pop("clinical_report", None)
+            clear_case()
             st.subheader(STATE_LABELS[INCONCLUSIVE])
             st.info("This demo requires a model that scores photos alone." if public_demo else
                     "This model checkpoint requires age and recorded sex before it can score the pair.")
@@ -308,14 +282,14 @@ def main() -> None:
         pair = engine.prepare(photos, age, sex)
         prediction = engine.predict(pair, quality)
     except (OSError, RuntimeError, ValueError, KeyError, UnpicklingError):
-        st.session_state.pop("clinical_report", None)
+        clear_case()
         st.subheader(STATE_LABELS[INCONCLUSIVE])
         st.error("The local model or its thresholds are unavailable.")
         show_review_downloads(quality, INCONCLUSIVE, decision_reason="model_unavailable",
                               model_version=engine.model_version if engine else None)
         return
     if prediction.state != RESEARCH_RESULT:
-        st.session_state.pop("clinical_report", None)
+        clear_case()
         st.subheader(STATE_LABELS[prediction.state])
         st.warning(INCONCLUSIVE_TEXT.get(prediction.reason, "The model deferred this pair."))
         show_review_downloads(quality, prediction.state, model_version=engine.model_version,
@@ -323,35 +297,35 @@ def main() -> None:
         return
 
     st.subheader(STATE_LABELS[RESEARCH_RESULT])
-    show_scores(prediction, engine, names)
-    st.subheader("Retinal photos")
-    view = st.radio("Photo view", ["Original", "CLAHE Vessel View", "Grad-CAM Overlay"], horizontal=True)
-    zoom = st.slider("Photo zoom", 1.0, 3.0, 1.0, 0.25, format="%.2fx",
-                     help="Zoom crops both photos around their centers. Set it to 1× to see the full photos.")
-    selected = (
-        st.selectbox("Overlay category", LABELS, format_func=lambda code: f"{DISPLAY_BY_CODE[code].display_name} ({code})")
-        if view == "Grad-CAM Overlay" else None
+    rows, findings = score_rows(prediction, engine, categories)
+    show_findings_summary(findings, engine.model_version)
+    case = (id(engine), tuple(sha256(data).digest() for data in inputs), age, sex, tuple(prediction.bands))
+    if st.session_state.get("inspection_case") != case:
+        clear_case()
+        st.session_state["inspection_case"] = case
+        st.session_state[PATTERN_KEY] = next((row["Code"] for row in findings if row["Band"] != NOT_FLAGGED), None)
+        st.session_state["inspection_attribution"] = {}
+    cached: dict[str, PairAttribution] = st.session_state["inspection_attribution"]
+
+    def attribution_for(code: str) -> PairAttribution | None:
+        if code not in cached:
+            try:
+                cached[code] = engine.explain(pair, photos, code, render=False, include_maps=True)
+            except (RuntimeError, ValueError):
+                return None
+        return cached[code]
+
+    selected, coordinates = inspection_workspace(
+        photos, pair.source_boxes, rows, findings, categories, attribution_for,
     )
-    previews = photos
-    if view == "CLAHE Vessel View":
-        previews = (_vessel_preview(photos[0]), _vessel_preview(photos[1]))
-        st.caption("Green-channel contrast enhancement for visual review.")
-    if selected is not None:
-        st.caption("Regions that influenced this model score. Attribution uses image-relative quadrants.")
+    show_score_details(rows, findings, engine.model_version, selected, coordinates)
+
     regions = {}
     for code, band in zip(LABELS, prediction.bands, strict=True):
-        if band not in (FLAGGED, BORDERLINE) and code != selected:
-            continue
-        try:
-            attribution = engine.explain(pair, photos, code, render=code == selected)
-        except (RuntimeError, ValueError):
-            if code == selected:
-                st.warning("The overlay is unavailable for this result. Original photos are shown.")
-        else:
-            regions[code] = attribution.regions
-            if attribution.overlays is not None:
-                previews = attribution.overlays
-    show_photos(previews, zoom)
+        if band in (FLAGGED, BORDERLINE):
+            attribution = attribution_for(code)
+            if attribution is not None:
+                regions[code] = attribution.regions
     with st.expander("Compare photo brightness"):
         st.caption("The histogram includes the camera background.")
         show_brightness(photos)

@@ -55,6 +55,7 @@ class VisionResult:
 class PairAttribution:
     regions: tuple[str | None, str | None]
     overlays: PhotoPair | None = None
+    maps: tuple[np.ndarray, np.ndarray] | None = None
 
 
 @dataclass
@@ -115,7 +116,9 @@ class VisionEngine:
             state, reason = INCONCLUSIVE, "paired_and_left_only_disagreement"
         return VisionResult(scores, eye_scores, score_bands(scores, self.thresholds), state, reason)
 
-    def explain(self, pair: PreparedPair, photos: PhotoPair, code: str, *, render: bool) -> PairAttribution:
+    def explain(
+        self, pair: PreparedPair, photos: PhotoPair, code: str, *, render: bool, include_maps: bool = False,
+    ) -> PairAttribution:
         index = LABELS.index(code)
         with self._lock, torch.enable_grad():
             if isinstance(self.paired, PairedEyeODIRModel):
@@ -141,7 +144,9 @@ class VisionEngine:
                 _overlay(photos[0], left, pair.source_boxes[0], peak),
                 _overlay(photos[1], right, pair.source_boxes[1], peak),
             )
-        return PairAttribution((_dominant_region(left), _dominant_region(right)), overlays)
+        return PairAttribution(
+            (_dominant_region(left), _dominant_region(right)), overlays, (left, right) if include_maps else None,
+        )
 
 
 def _dominant_region(heat: np.ndarray) -> str | None:

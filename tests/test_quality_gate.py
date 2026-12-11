@@ -1,6 +1,7 @@
 """Phase 5 quality, Streamlit state, and in-memory display tests."""
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -11,7 +12,9 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from scripts.build_patient_manifest import DATASET, LABELS, ROOT
+from scripts.inspection_ui import CLAHE
 from scripts.odir_display import NO_FINDINGS
+from scripts.visual_annotator import FOCUS_LABEL, HEAT_POINTER
 from src.calibration import BORDERLINE, FLAGGED, INCONCLUSIVE, NOT_FLAGGED, RESEARCH_RESULT, PlattScaling, score_bands
 from src.inference import PairAttribution, VisionEngine, VisionResult, _dominant_region, _overlay
 from src.llm_analyzer import MODEL_V1, MODEL_V2
@@ -55,8 +58,10 @@ class ImagePrivacyTests(unittest.TestCase):
             result = engine.predict(prepared, (QualityResult(PASS, ""),) * 2)
             np.testing.assert_allclose(result.scores, calibrator.transform(logits))
             self.assertEqual(result.eye_scores.shape, (2, 8))
-            overlays = engine.explain(prepared, photos, "D", render=True).overlays
-            self.assertEqual([eye.size for eye in overlays], [eye.size for eye in photos])
+            attribution = engine.explain(prepared, photos, "D", render=True, include_maps=True)
+            self.assertEqual([eye.size for eye in attribution.overlays], [eye.size for eye in photos])
+            self.assertEqual([heat.shape for heat in attribution.maps],
+                             [(y1 - y0, x1 - x0) for x0, y0, x1, y1 in prepared.content_boxes])
         finally:
             torch.set_num_threads(old_threads)
 
@@ -108,9 +113,12 @@ class AppStateTests(unittest.TestCase):
         scores = np.full(8, 0.1)
         bands = score_bands(scores, engine.thresholds)
         engine.predict.return_value = VisionResult(scores, None, bands, RESEARCH_RESULT, "")
-        engine.explain.side_effect = lambda pair, photos, category, render: PairAttribution(
-            ("upper_left", None), photos if render else None,
+        engine.prepare.side_effect = lambda photos, *_: SimpleNamespace(
+            source_boxes=tuple((0, 0, *photo.size) for photo in photos),
         )
+        heat = np.zeros((80, 80), dtype=np.float32)
+        heat[36:46, 30:40] = 1
+        engine.explain.return_value = PairAttribution(("upper_left", None), maps=(heat, heat))
         with patch("src.inference.load_vision_engine", return_value=engine), patch.dict(
             "os.environ", {"ODIR_LLM_BACKEND": "fallback"},
         ):
@@ -119,16 +127,27 @@ class AppStateTests(unittest.TestCase):
             self.assertIn("Research result", [heading.value for heading in app.subheader])
             self.assertIn(NO_FINDINGS, [item.value for item in app.info])
             self.assertIn("Grounded clinical analysis", [heading.value for heading in app.subheader])
-            app.radio[1].set_value("CLAHE Vessel View").run(timeout=30)
+            self.assertIsNone(app.selectbox(key="inspection_pattern").value)
+            display = next(item for item in app.selectbox if item.label == "Photo display")
+            display.set_value(CLAHE).run(timeout=30)
             self.assertIn("Green-channel contrast enhancement for visual review.", [item.value for item in app.caption])
-            app.radio[1].set_value("Grad-CAM Overlay").run(timeout=30)
-            self._assert_banner(app)
-            self.assertTrue(engine.explain.call_args.kwargs["render"])
-            overlay = next(item for item in app.selectbox if item.label == "Overlay category")
-            self.assertIn("Diabetic retinal signs (D)", overlay.options)
-            overlay.set_value("D").run(timeout=30)
+            display.set_value(HEAT_POINTER).run(timeout=30)
+            self.assertNotIn(FOCUS_LABEL, [item.value for item in app.caption])
+            app.selectbox(key="inspection_pattern").set_value("D").run(timeout=30)
             self._assert_banner(app)
             self.assertEqual(engine.explain.call_args.args[2], "D")
+            self.assertTrue(engine.explain.call_args.kwargs["include_maps"])
+            self.assertIn(FOCUS_LABEL, [item.value for item in app.caption])
+            self.assertIn("#### Diabetic retinal signs", [item.value for item in app.markdown])
+            app.button(key="inspect_G").click().run(timeout=30)
+            self.assertEqual(app.selectbox(key="inspection_pattern").value, "G")
+            self.assertEqual(engine.explain.call_args.args[2], "G")
+            self.assertIn("#### Optic nerve signs (glaucoma pattern)", [item.value for item in app.markdown])
+            eye = next(item for item in app.selectbox if item.label == "Eye view")
+            eye.set_value("Right eye only").run(timeout=30)
+            self.assertNotIn("**Left eye**", [item.value for item in app.markdown])
+            self.assertIn("**Right eye**", [item.value for item in app.markdown])
+            self.assertEqual(engine.explain.call_count, 2)
             engine.predict.return_value = VisionResult(scores, None, bands, INCONCLUSIVE, "normal_pathology_conflict")
             app.run(timeout=30)
             self._assert_banner(app)
@@ -152,7 +171,9 @@ class AppStateTests(unittest.TestCase):
         self.assertIn("2 retinal patterns flagged for follow-up review (Diabetic retinal signs, Other retinal abnormalities).", summary)
         self.assertIn("Borderline:** Optic nerve signs (glaucoma pattern).", summary)
         self.assertNotIn("Typical retinal appearance", summary)
-        cards = [item.value for item in app.markdown if item.value.startswith("**")]
+        self.assertEqual(app.selectbox(key="inspection_pattern").value, "D")
+        cards = [item.value for item in app.markdown if item.value.startswith("**")
+                 and item.value not in ("**Left eye**", "**Right eye**")]
         self.assertEqual(cards[:3], ["**Diabetic retinal signs**", "**Other retinal abnormalities**",
                                      "**Optic nerve signs (glaucoma pattern)**"])
         audit = next(item for item in app.expander if item.label == "Technical research scores & validation cutoffs")
