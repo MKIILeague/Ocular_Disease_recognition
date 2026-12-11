@@ -4,13 +4,15 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+import pandas as pd
 import streamlit as st
 import torch
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from scripts.build_patient_manifest import DATASET, ROOT
-from src.calibration import INCONCLUSIVE, RESEARCH_RESULT, PlattScaling, score_bands
+from scripts.build_patient_manifest import DATASET, LABELS, ROOT
+from scripts.odir_display import NO_FINDINGS
+from src.calibration import BORDERLINE, FLAGGED, INCONCLUSIVE, NOT_FLAGGED, RESEARCH_RESULT, PlattScaling, score_bands
 from src.inference import PairAttribution, VisionEngine, VisionResult, _dominant_region, _overlay
 from src.llm_analyzer import MODEL_V1, MODEL_V2
 from src.model_v2 import PairedEyeODIRModel
@@ -105,19 +107,54 @@ class AppStateTests(unittest.TestCase):
             app = AppTest.from_file(self.app_path).run(timeout=30)
             self._assert_banner(app)
             self.assertIn("Research result", [heading.value for heading in app.subheader])
-            self.assertIn("No ODIR category flagged.", [item.value for item in app.info])
+            self.assertIn(NO_FINDINGS, [item.value for item in app.info])
             self.assertIn("Grounded clinical analysis", [heading.value for heading in app.subheader])
             app.radio[1].set_value("CLAHE Vessel View").run(timeout=30)
             self.assertIn("Green-channel contrast enhancement for visual review.", [item.value for item in app.caption])
             app.radio[1].set_value("Grad-CAM Overlay").run(timeout=30)
             self._assert_banner(app)
             self.assertTrue(engine.explain.call_args.kwargs["render"])
+            overlay = next(item for item in app.selectbox if item.label == "Overlay category")
+            self.assertIn("Diabetic retinal signs (D)", overlay.options)
+            overlay.set_value("D").run(timeout=30)
+            self._assert_banner(app)
+            self.assertEqual(engine.explain.call_args.args[2], "D")
             engine.predict.return_value = VisionResult(scores, None, bands, INCONCLUSIVE, "normal_pathology_conflict")
             app.run(timeout=30)
             self._assert_banner(app)
             self.assertEqual([heading.value for heading in app.subheader], ["Inconclusive"])
             self.assertEqual(len(app.radio), 1)
             self.assertNotIn("clinical_report", app.session_state)
+
+    def test_research_result_prioritizes_findings_and_preserves_csv_cutoffs(self) -> None:
+        cutoffs = pd.read_csv(ROOT / "evaluation" / "thresholds.csv", index_col="Label").loc[LABELS, "both_eyes"]
+        scores = np.array([0.361, 0.437, 0.220, 0.002, 0.0, 0.0, 0.0, 0.208])
+        bands = score_bands(scores, cutoffs.to_numpy())
+        engine = Mock(model_version=MODEL_V1, fallback_note=None, age_scaling=None, thresholds=cutoffs.to_numpy())
+        engine.predict.return_value = VisionResult(scores, None, bands, RESEARCH_RESULT, "")
+        engine.explain.return_value = PairAttribution((None, None), None)
+        with patch("src.inference.load_vision_engine", return_value=engine), patch.dict(
+            "os.environ", {"ODIR_LLM_BACKEND": "fallback"},
+        ):
+            app = AppTest.from_file(self.app_path).run(timeout=30)
+        self._assert_banner(app)
+        summary = app.info[0].value
+        self.assertIn("2 retinal patterns flagged for follow-up review (Diabetic retinal signs, Other retinal abnormalities).", summary)
+        self.assertIn("Borderline:** Optic nerve signs (glaucoma pattern).", summary)
+        self.assertNotIn("Typical retinal appearance", summary)
+        cards = [item.value for item in app.markdown if item.value.startswith("**")]
+        self.assertEqual(cards[:3], ["**Diabetic retinal signs**", "**Other retinal abnormalities**",
+                                     "**Optic nerve signs (glaucoma pattern)**"])
+        audit = next(item for item in app.expander if item.label == "Technical research scores & validation cutoffs")
+        table = audit.dataframe[0].value
+        self.assertEqual(table["Code"].tolist(), LABELS)
+        np.testing.assert_array_equal(table["Raw score"], scores)
+        np.testing.assert_array_equal(table["Validation cutoff"], cutoffs)
+        np.testing.assert_array_equal(table["Diff from cutoff"], scores - cutoffs)
+        self.assertEqual(table["Band"].tolist(),
+                         [BORDERLINE, FLAGGED, BORDERLINE, NOT_FLAGGED, NOT_FLAGGED, NOT_FLAGGED, NOT_FLAGGED, FLAGGED])
+        for item in (*app.info, *app.markdown, *app.caption):
+            self.assertNotRegex(item.value.lower(), r"\b(?:probabilit(?:y|ies)|likelihood|confidence|healthy|normal eye|all[ -]clear)\b|% chance")
 
 
 if __name__ == "__main__":

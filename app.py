@@ -13,7 +13,8 @@ import streamlit as st
 from PIL import Image, ImageOps
 
 from scripts.build_patient_manifest import LABELS, ROOT
-from src.calibration import BORDERLINE, FLAGGED, INCONCLUSIVE, NOT_FLAGGED, RESEARCH_RESULT
+from scripts.odir_display import DISPLAY_BY_CODE, NO_FINDINGS, cutoff_bar_position, describe_signal_relative_to_cutoff
+from src.calibration import BAND_MARGIN, BORDERLINE, FLAGGED, INCONCLUSIVE, NOT_FLAGGED, RESEARCH_RESULT
 from src.inference import PhotoPair, VisionEngine, VisionResult, load_vision_engine, model_file_signatures
 from src.llm_analyzer import MODEL_V1, SECTIONS, build_vision_payload, generate_clinical_analysis, load_clinical_kb
 from src.preprocessing import apply_clahe
@@ -23,6 +24,8 @@ from src.review_export import build_review_exports, clinical_sections
 DEMO_IDS = {"Demo pair": 7, "Diffuse haze example": 3, "Low-detail example": 2243}
 EYE_LABELS = ("Left eye", "Right eye")
 BAND_COLORS = {FLAGGED: "red", BORDERLINE: "orange", NOT_FLAGGED: "gray"}
+BAND_PRIORITY = {band: index for index, band in enumerate(BAND_COLORS)}
+SIGNAL_COLORS = {FLAGGED: "#B84343", BORDERLINE: "#A75A24"}
 STATE_LABELS = {
     UNSUPPORTED: "Unsupported image", LOW_QUALITY: "Image quality too low",
     INCONCLUSIVE: "Inconclusive", RESEARCH_RESULT: "Research result",
@@ -113,22 +116,72 @@ def show_brightness(photos: PhotoPair) -> None:
 
 
 def show_scores(result: VisionResult, engine: VisionEngine, names: dict[str, str]) -> None:
-    if not (result.bands == FLAGGED).any():
-        st.info(load_clinical_kb()["no_category_flagged"])
-    st.caption(
-        "Calibrated patient-level model scores." if engine.model_version != MODEL_V1
-        else "Uncalibrated v1 research scores. The displayed bands use the original v1 validation cutoffs."
+    rows = [
+        {"Code": code, "ODIR category": names[code], "Display label": DISPLAY_BY_CODE[code].display_name,
+         "Raw score": score, "Validation cutoff": cutoff, "Diff from cutoff": score - cutoff, "Band": band}
+        for code, score, cutoff, band in zip(LABELS, result.scores, engine.thresholds, result.bands, strict=True)
+    ]
+    baseline = next(row for row in rows if DISPLAY_BY_CODE[row["Code"]].role == "baseline")
+    findings = sorted(
+        (row for row in rows if DISPLAY_BY_CODE[row["Code"]].role == "finding"),
+        key=lambda row: (BAND_PRIORITY[row["Band"]], -row["Diff from cutoff"]),
     )
-    st.caption("The borderline band extends 0.05 on each side of the cutoff. The upper boundary is flagged.")
-    layout = (3.5, 1, 1, 1.6)
-    for column, heading in zip(st.columns(layout), ("ODIR category", "Score", "Cutoff", "Band"), strict=True):
-        column.markdown(f"**{heading}**")
-    for code, score, threshold, band in zip(LABELS, result.scores, engine.thresholds, result.bands, strict=True):
-        label, value, cutoff, badge = st.columns(layout)
-        label.write(names[code])
-        value.write(f"{score:.3f}")
-        cutoff.write(f"{threshold:.3f}")
-        badge.badge(str(band), color=BAND_COLORS[band])
+    flagged = [row["Display label"] for row in findings if row["Band"] == FLAGGED]
+    borderline = [row["Display label"] for row in findings if row["Band"] == BORDERLINE]
+    summary = NO_FINDINGS
+    if flagged:
+        noun = "pattern" if len(flagged) == 1 else "patterns"
+        summary = f"{len(flagged)} retinal {noun} flagged for follow-up review ({', '.join(flagged)})."
+    if borderline:
+        summary += f" **Borderline:** {', '.join(borderline)}."
+    st.info(summary)
+    baseline_signal = describe_signal_relative_to_cutoff(
+        baseline["Raw score"], baseline["Validation cutoff"], baseline["Band"],
+    )
+    st.badge(f"{baseline['Display label']} · {baseline_signal} · Research reference only", color="gray")
+    st.caption(
+        "These uncalibrated v1 research scores compare retinal patterns with each category's validation cutoff. "
+        "They do not give a medical diagnosis or percentage risk."
+        if engine.model_version == MODEL_V1 else
+        "These calibrated patient-level model scores are compared with each category's validation cutoff for research use."
+    )
+    if not flagged:
+        st.caption("An eye-care professional can review the photos alongside an eye examination.")
+
+    if flagged or borderline:
+        st.caption("Each bar is aligned so the vertical marker is that category's own research cutoff, "
+                   "allowing side-by-side comparison.")
+    for row in findings:
+        band = row["Band"]
+        if band == NOT_FLAGGED:
+            continue
+        category = DISPLAY_BY_CODE[row["Code"]]
+        score, cutoff = row["Raw score"], row["Validation cutoff"]
+        position = cutoff_bar_position(score, cutoff)
+        with st.container(border=True):
+            st.markdown(f"**{category.display_name}**")
+            st.badge(band, color=BAND_COLORS[band])
+            st.write(category.plain_description)
+            st.caption(describe_signal_relative_to_cutoff(score, cutoff, band))
+            st.html(f"""
+                <div aria-hidden="true" style="position:relative;height:0.5rem;border-radius:1rem;background:#dce6e4;margin:0.5rem 0">
+                    <div style="width:{position:.2%};height:100%;border-radius:inherit;background:{SIGNAL_COLORS[band]}"></div>
+                    <div style="position:absolute;left:50%;top:-0.2rem;bottom:-0.2rem;width:2px;
+                                transform:translateX(-50%);background:#17312f;box-shadow:0 0 0 1px white"></div>
+                </div>
+            """)
+            st.caption(category.eyecare_note)
+
+    not_flagged = [row["Display label"] for row in findings if row["Band"] == NOT_FLAGGED]
+    if not_flagged:
+        with st.expander(f"Not flagged categories ({len(not_flagged)})"):
+            st.markdown("\n".join(f"- {label}" for label in not_flagged))
+
+    with st.expander("Technical research scores & validation cutoffs"):
+        if engine.model_version == MODEL_V1:
+            st.caption("Uncalibrated v1 research scores. The displayed bands use the original v1 validation cutoffs.")
+        st.caption(f"The borderline band extends {BAND_MARGIN:.2f} on each side of the cutoff. The upper boundary is flagged.")
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
 def show_review_downloads(quality: tuple[QualityResult, QualityResult], state: str, **details: Any) -> None:
@@ -240,10 +293,12 @@ def main() -> None:
         return
 
     st.subheader(STATE_LABELS[RESEARCH_RESULT])
+    show_scores(prediction, engine, names)
     view = st.radio("Photo view", ["Original", "CLAHE Vessel View", "Grad-CAM Overlay"], horizontal=True)
     zoom = st.slider("Photo zoom", 1.0, 3.0, 1.0, 0.25)
     selected = (
-        st.selectbox("Overlay category", LABELS, format_func=names.__getitem__) if view == "Grad-CAM Overlay" else None
+        st.selectbox("Overlay category", LABELS, format_func=lambda code: f"{DISPLAY_BY_CODE[code].display_name} ({code})")
+        if view == "Grad-CAM Overlay" else None
     )
     previews = photos
     if view == "CLAHE Vessel View":
@@ -269,7 +324,6 @@ def main() -> None:
         st.caption("The histogram includes the camera background.")
         show_brightness(photos)
 
-    show_scores(prediction, engine, names)
     payload = build_vision_payload(
         model_version=engine.model_version, scores=prediction.scores, thresholds=engine.thresholds,
         bands=prediction.bands, eye_scores=prediction.eye_scores, quality=quality, age=age, sex=sex,
