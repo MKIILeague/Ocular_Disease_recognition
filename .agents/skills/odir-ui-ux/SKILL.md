@@ -21,7 +21,7 @@ Read repository `AGENTS.md` and the relevant sections of `ODIR_PROJECT_GUIDE.md`
 3. Keep the `N` baseline separate from the seven findings. Sort finding rows by band and then score minus cutoff. Keep all eight unrounded values available in the canonical-order audit table.
 4. Preserve upload confirmation, image quality gates, urgent-symptom guidance, clinician exports, and Grad-CAM's exact code-to-output mapping. Keep the active model version visible and distinguish calibrated v2 output from uncalibrated v1 output.
 5. Describe D and H as retinal patterns associated with diabetes or hypertension. Avoid diagnostic clearance and risk-percentage claims. Use `scripts/odir_display.py` as the shared label source. Do not represent Grad-CAM as lesion localization.
-6. Use existing demo pairs for preview. If browser tools are available, inspect desktop and narrow layouts and exercise relevant controls. If browser tools are unavailable, use Streamlit AppTest and disclose that visual inspection remains pending. Installing Figma or Playwright is optional and depends on the user's chosen workflow.
+6. Use existing demo pairs for preview. If browser tools and the required demo assets are available, inspect desktop and narrow layouts and exercise the affected controls. When the preview cannot run, the mocked Streamlit AppTest cases in `tests/test_quality_gate.py` can check research results and inconclusive states. Report which visual checks remain pending.
 
 ## Verification and delivery
 

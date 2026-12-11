@@ -16,7 +16,7 @@ Read repository `AGENTS.md` and the dataset and split sections of `ODIR_PROJECT_
 ## Audit workflow
 
 1. Determine whether the request is an audit or a data modification. Audit requests read existing assets and report findings. Rebuilding manifests, splits, or targets requires a task that authorizes those changes.
-2. Read only the necessary metadata. Check schema, missing values, unique patient IDs, expected label order `N, D, G, C, A, H, M, O`, and consistency between filenames and eye side.
+2. Read only the necessary metadata. Check that `ID` is unique in `patient_manifest.csv` and `patient_splits.csv` before joining them, then report unmatched IDs in either direction. `full_df.csv` contains image rows, so check filename and eye consistency there and count distinct IDs for patient totals. Check missing values and the expected label order `N, D, G, C, A, H, M, O` in the label-bearing tables.
 3. Check referenced files directly. Report missing references with counts and a small sample. Do not substitute directory enumeration for metadata-driven checks.
 4. Check that every patient has one split and both eyes remain together. Inspect class support by split. Treat the recorded 2,450/525/525 train/validation/holdout counts as the frozen-run baseline, and explain differences against current evidence.
 5. Keep patient targets distinct from derived eye categories. Diagnostic keywords can support annotation auditing or approved auxiliary supervision, but must not become inference inputs that leak target information.

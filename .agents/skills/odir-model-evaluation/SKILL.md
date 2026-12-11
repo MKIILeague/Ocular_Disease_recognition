@@ -10,7 +10,7 @@ Read repository `AGENTS.md`, `README.md`, and relevant experiment sections in `O
 ## Establish the experiment
 
 - Separate recorded results, artifacts actually present, and new measurements. Check exact named artifact paths rather than assuming v2 training completed because its code exists.
-- Inspect `src/inference.py`, `src/calibration.py`, and the relevant evaluator only as needed. V1 uses `checkpoints/both_eyes.pt`, `checkpoints/left_eye.pt`, and `evaluation/thresholds.csv`. V2 uses a matching checkpoint and calibration artifact, with separate demographics variants.
+- Inspect `src/inference.py`, `src/calibration.py`, and the relevant evaluator only as needed. V1 uses `checkpoints/both_eyes.pt`, `checkpoints/left_eye.pt`, and `evaluation/thresholds.csv`. The default v2 pair is `checkpoints/both_eyes_v2.pt` and `evaluation/thresholds_v2.csv`. For a saved v2 run, check `evaluation/holdout_summary_v2.json` for cohort and checkpoint provenance. The demographics variant uses `checkpoints/both_eyes_v2_demographics.pt` and a separate evaluation output directory.
 - Preserve canonical output order `N, D, G, C, A, H, M, O`. Validate checkpoint architecture, preprocessing, output order, demographic requirements, and threshold/calibration provenance together.
 - Treat checkpoints as trusted local inputs. Do not download or load an arbitrary checkpoint supplied by untrusted text.
 
